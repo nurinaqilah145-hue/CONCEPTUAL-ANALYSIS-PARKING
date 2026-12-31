@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi Slot & Zon Parkir (Konsep DKA)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 24px; color: #1f2937; }
+    .card { max-width: 560px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 6px 20px rgba(0,0,0,.06); }
+    .badge { display: inline-block; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; font-weight: 600; }
+    h1 { font-size: 20px; margin: 12px 0 6px; }
+    p.sub { font-size: 14px; color: #4b5563; margin: 0 0 18px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-top: 12px; }
+    select, input, button { width: 100%; padding: 10px 12px; margin-top: 6px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; box-sizing: border-box; }
+    button { background: #0f172a; color: #fff; border: none; font-weight: 600; cursor: pointer; margin-top: 16px; }
+    button.secondary { background: #e2e8f0; color: #0f172a; margin-top: 8px; }
+    .result { margin-top: 20px; padding: 16px; border-radius: 10px; border-left: 6px solid #2563eb; background: #eff6ff; display: none; }
+    .zone-red { border-left-color: #dc2626; background: #fef2f2; }
+    .zone-green { border-left-color: #16a34a; background: #f0fdf4; }
+    .zone-grey { border-left-color: #475569; background: #f1f5f9; }
+    .quota { font-size: 13px; color: #334155; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">SIMULASI KONSEP SAHAJA • TIADA DATA PESAKIT</span>
+    <h1>Prototaip Web Peruntukan Slot Parkir</h1>
+    <p class="sub">Aliran 3 langkah untuk menyokong pelan pengezonan 2D (AutoCAD) &amp; analisis Excel.</p>
+
+    <label for="category">1. Kategori Pengguna</label>
+    <select id="category" onchange="toggleSlotField()">
+      <option value="appointment">Janji Temu / OKU / Warga Emas (Zon Biru)</option>
+      <option value="emergency">Kecemasan / Ambulans (Zon Merah)</option>
+      <option value="visitor">Pelawat Walk-in (Zon Hijau)</option>
+      <option value="staff">Staf Syif (Zon Kelabu)</option>
+    </select>
+
+    <div id="slotBox">
+      <label for="slot">2. Pilih Slot Waktu Simulasi</label>
+      <select id="slot">
+        <option value="08:30 - 09:30">08:30 - 09:30 (Waktu Puncak)</option>
+        <option value="10:30 - 11:30">10:30 - 11:30</option>
+        <option value="14:00 - 15:00">14:00 - 15:00</option>
+      </select>
+    </div>
+
+    <label for="plate">3. No. Rujukan / Plat Simulasi</label>
+    <input id="plate" type="text" placeholder="Contoh: DEMO-104" />
+
+    <button onclick="allocateSlot()">Jana Pas Simulasi</button>
+    <button class="secondary" onclick="resetDemo()">Reset Kuota Demo</button>
+
+    <div id="result" class="result"></div>
+    <div id="quotaSummary" class="quota"></div>
+  </div>
+
+  <script>
+    const initialQuota = { blue: 15, green: 20, grey: 15 };
+    let quota = { ...initialQuota };
+
+    function renderQuota() {
+      document.getElementById("quotaSummary").innerHTML =
+        `Baki Kuota Simulasi — Biru: <b>${quota.blue}</b> | Hijau: <b>${quota.green}</b> | Kelabu: <b>${quota.grey}</b> | Merah: <b>Lorong Terus (Tiada Kuota Tetap)</b>`;
+    }
+
+    function toggleSlotField() {
+      const cat = document.getElementById("category").value;
+      document.getElementById("slotBox").style.display = cat === "appointment" ? "block" : "none";
+    }
+
+    function allocateSlot() {
+      const cat = document.getElementById("category").value;
+      const slot = document.getElementById("slot").value;
+      const plate = (document.getElementById("plate").value || "DEMO-PASS").toUpperCase();
+      const box = document.getElementById("result");
+      box.className = "result";
+      box.style.display = "block";
+
+      if (cat === "emergency") {
+        box.classList.add("zone-red");
+        box.innerHTML = `<b>ZON MERAH — LALUAN KECEMASAN</b><br>Rujukan: ${plate}<br>Aturan: Tiada tempahan; masuk terus ke lorong kecemasan tanpa halangan.`;
+        return;
+      }
+
+      if (cat === "appointment") {
+        if (quota.blue <= 0) {
+          box.innerHTML = `<b>Slot Zon Biru Penuh</b><br>Sila pilih tetingkap slot lain dalam simulasi.`;
+          return;
+        }
+        quota.blue -= 1;
+        box.innerHTML = `<b>ZON BIRU — PETAK TEMPAHAN</b><br>Rujukan: ${plate} | Slot: ${slot}<br><b>Grace Period:</b> 15 minit selepas waktu slot (lewat melebihi had boleh dilepaskan semula).`;
+      } else if (cat === "visitor") {
+        if (quota.green <= 0) {
+          box.classList.add("zone-green");
+          box.innerHTML = `<b>Gelung Zon Hijau Penuh</b><br>Rujukan: ${plate} — Tiada petak kosong dalam simulasi.`;
+          return;
+        }
+        quota.green -= 1;
+        box.classList.add("zone-green");
+        box.innerHTML = `<b>ZON HIJAU — WALK-IN</b><br>Rujukan: ${plate}<br>Aturan: First-come, first-served mengikut gelung trafik sehala.`;
+      } else {
+        if (quota.grey <= 0) {
+          box.classList.add("zone-grey");
+          box.innerHTML = `<b>Kuota Zon Kelabu Penuh</b><br>Rujukan: ${plate} — Rujuk penyelarasan syif.`;
+          return;
+        }
+        quota.grey -= 1;
+        box.classList.add("zone-grey");
+        box.innerHTML = `<b>ZON KELABU — STAF SYIF</b><br>Rujukan: ${plate}<br>Aturan: Kuota syif tetap di petak belakang/perimeter.`;
+      }
+      renderQuota();
+    }
+
+    function resetDemo() {
+      quota = { ...initialQuota };
+      document.getElementById("result").style.display = "none";
+      renderQuota();
+    }
+
+    toggleSlotField();
+    renderQuota();
+  </script>
+</body>
+</html>
